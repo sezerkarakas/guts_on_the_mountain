@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gece Savaşçısı — HTML ASCII Sanatı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Monospace & UI Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #02040a;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 16:9 Responsive Stage Container */
+        #stage-wrapper {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #050a18 0%, #02040a 100%);
+            padding: 0.5rem;
+            box-sizing: border-box;
+        }
+
+        #ascii-stage {
+            position: relative;
+            width: 100%;
+            max-width: min(100vw, calc(100vh * 16 / 9));
+            aspect-ratio: 16 / 9;
+            background-color: #02040a;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.06);
+        }
+
+        #ascii-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Translucent Glass Panel */
+        .glass-panel {
+            background: rgba(7, 11, 24, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
+        }
+
+        /* Toast Animation */
+        #toast {
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+    </style>
+</head>
+<body>
+    <!-- Ana 16:9 ASCII Sanat Sahnesi -->
+    <main id="stage-wrapper">
+        <div id="ascii-stage">
+            <canvas id="ascii-canvas" aria-label="Gece gökyüzü altında ağacın yanında oturan savaşçı ASCII sanatı"></canvas>
+        </div>
+    </main>
+
+    <!-- Kopyalama Bildirimi (Toast) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 -translate-y-3 opacity-0 pointer-events-none z-50 px-4 py-2 rounded-full glass-panel text-xs sm:text-sm font-medium text-emerald-300 flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span id="toast-text">ASCII metni panoya kopyalandı!</span>
+    </div>
+
+    <!-- Sağ Alt Yüzen Kontroller -->
+    <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2.5">
+        <!-- Açılır Kontrol Paneli (Varsayılan: Kapalı) -->
+        <section id="control-panel" class="hidden glass-panel rounded-2xl p-4 w-72 sm:w-80 text-slate-200 transition-all duration-200">
+            <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-700/50">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">ASCII Ayarları</h2>
+                </div>
+                <button id="close-panel-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/70 transition" aria-label="Paneli Kapat">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-3.5 text-xs">
+                <!-- Animasyon Anahtarı -->
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-300 font-medium">Animasyon</span>
+                    <button id="toggle-anim-btn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600/30 border border-blue-500/40 text-blue-200 font-medium hover:bg-blue-600/40 transition">
+                        Açık
+                    </button>
+                </div>
+
+                <!-- Renk Modu -->
+                <div>
+                    <span class="block text-slate-400 font-medium mb-1.5">Renk Modu</span>
+                    <div class="grid grid-cols-3 gap-1.5" id="color-mode-group">
+                        <button type="button" data-mode="original" class="mode-btn px-2 py-2 rounded-lg font-medium border transition bg-blue-600/30 border-blue-400/50 text-white">
+                            Orijinal Gece
+                        </button>
+                        <button type="button" data-mode="terminal" class="mode-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200">
+                            Terminal Yeşil
+                        </button>
+                        <button type="button" data-mode="mono" class="mode-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200">
+                            Monokrom
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Yoğunluk -->
+                <div>
+                    <span class="block text-slate-400 font-medium mb-1.5">Yoğunluk</span>
+                    <div class="grid grid-cols-3 gap-1.5" id="density-group">
+                        <button type="button" data-density="detailed" class="density-btn px-2 py-2 rounded-lg font-medium border transition bg-blue-600/30 border-blue-400/50 text-white">
+                            Detaylı
+                        </button>
+                        <button type="button" data-density="medium" class="density-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200">
+                            Orta
+                        </button>
+                        <button type="button" data-density="classic" class="density-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200">
+                            Klasik
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Eylem Butonları -->
+                <div class="pt-2 border-t border-slate-700/50 grid grid-cols-2 gap-2">
+                    <button id="copy-ascii-btn" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/40 text-slate-100 font-medium transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                        ASCII Kopyala
+                    </button>
+                    <button id="fullscreen-btn" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/40 text-slate-100 font-medium transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                        </svg>
+                        Tam Ekran
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Küçük Yüzen Açma/Kapama Butonu -->
+        <button id="toggle-panel-btn" type="button" class="glass-panel px-4 py-2.5 rounded-full text-xs font-medium text-slate-200 hover:text-white hover:border-slate-500/40 transition flex items-center gap-2 shadow-lg">
+            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+            </svg>
+            <span>Kontroller</span>
+        </button>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. YAPILANDIRMA VE DURUM YÖNETİMİ
+            // =========================================================================
+            const DENSITY_PRESETS = {
+                detailed: { cols: 160, rows: 65 },
+                medium:   { cols: 120, rows: 50 },
+                classic:  { cols: 90,  rows: 38 }
+            };
+
+            // Parlaklığa göre ASCII karakter skalası (koyudan açığa)
+            const ASCII_RAMP = " .'`^,:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+
+            const state = {
+                animated: true,
+                colorMode: 'original', // 'original' | 'terminal' | 'mono'
+                density: 'detailed',   // 'detailed' | 'medium' | 'classic'
+                cols: DENSITY_PRESETS.detailed.cols,
+                rows: DENSITY_PRESETS.detailed.rows,
+                time: 0,
+                lastFrameTime: 0,
+                panelOpen: false
+            };
+
+            // DOM Öğeleri
+            const displayCanvas = document.getElementById('ascii-canvas');
+            const displayCtx = displayCanvas.getContext('2d', { alpha: false });
+            const stageEl = document.getElementById('ascii-stage');
+
+            // Sahneyi piksel bazında çizmek için ekran dışı (offscreen) tuval
+            const offscreenCanvas = document.createElement('canvas');
+            const offCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+            // Yıldız haritası ve kayan yıldız durumu
+            let stars = [];
+            let shootingStar = null;
+            let nextShootingStarTime = 4.5;
+
+            // Deterministik rastgele sayı üreteci (her yeniden çizimde tutarlı sahne için)
+            function mulberry32(seed) {
+                return function () {
+                    let t = seed += 0x6D2B79F5;
+                    t = Math.imul(t ^ (t >>> 15), t | 1);
+                    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            function initStars() {
+                const rand = mulberry32(199705);
+                stars = [];
+                const count = 210;
+                for (let i = 0; i < count; i++) {
+                    const brightness = rand();
+                    stars.push({
+                        x: rand(),
+                        y: rand() * 0.84,
+                        baseAlpha: 0.35 + brightness * 0.65,
+                        speed: 1.2 + rand() * 3.0,
+                        phase: rand() * Math.PI * 2,
+                        char: brightness > 0.88 ? '*' : (brightness > 0.65 ? '+' : (brightness > 0.35 ? '·' : '.')),
+                        tint: rand() > 0.78 ? '#cfe4ff' : (rand() > 0.5 ? '#ffffff' : '#9ec5ff')
+                    });
+                }
+            }
+
+            // =========================================================================
+            // 2. SAHNE ÇİZİMİ (OFFSCREEN 2D CANVAS - YÜKSEK SANATSAL DETAY)
+            // =========================================================================
+            function renderSceneToOffscreen(t) {
+                const w = state.cols;
+                const h = state.rows;
+                if (offscreenCanvas.width !== w || offscreenCanvas.height !== h) {
+                    offscreenCanvas.width = w;
+                    offscreenCanvas.height = h;
+                }
+
+                const ctx = offCtx;
+                const sway = state.animated ? Math.sin(t * 0.85) * 0.004 : 0;
+                const grassSway = state.animated ? Math.sin(t * 1.4) * 0.003 : 0;
+
+                // ---------------------------------------------------------------------
+                // A. GECE GÖKYÜZÜ DEGRADESİ (Derin Lacivert -> Kraliyet Mavisi)
+                // ---------------------------------------------------------------------
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.88);
+                skyGrad.addColorStop(0.0, '#02051c');
+                skyGrad.addColorStop(0.32, '#04124a');
+                skyGrad.addColorStop(0.65, '#0c2ea8');
+                skyGrad.addColorStop(0.88, '#1748db');
+                skyGrad.addColorStop(1.0, '#1e54eb');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Gökyüzünde hafif atmosferik parlama (ufuk çizgisi üstü)
+                const horizonGlow = ctx.createRadialGradient(w * 0.58, h * 0.78, w * 0.05, w * 0.58, h * 0.78, w * 0.55);
+                horizonGlow.addColorStop(0, 'rgba(65, 130, 255, 0.22)');
+                horizonGlow.addColorStop(1, 'rgba(10, 30, 120, 0)');
+                ctx.fillStyle = horizonGlow;
+                ctx.fillRect(0, 0, w, h);
+
+                // ---------------------------------------------------------------------
+                // B. UZAK DAĞ SIRASI VE ÇAM ORMANI SİLUETİ (Sağ Ufuk)
+                // ---------------------------------------------------------------------
+                ctx.fillStyle = '#0b184a';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.35, h * 0.90);
+                ctx.lineTo(w * 0.44, h * 0.80);
+                ctx.lineTo(w * 0.51, h * 0.815);
+                ctx.lineTo(w * 0.60, h * 0.82);
+                ctx.lineTo(w * 0.70, h * 0.835);
+                ctx.lineTo(w * 0.82, h * 0.83);
+                ctx.lineTo(w * 0.94, h * 0.84);
+                ctx.lineTo(w * 1.02, h * 0.825);
+                ctx.lineTo(w * 1.02, h * 0.96);
+                ctx.lineTo(w * 0.35, h * 0.96);
+                ctx.closePath();
+                ctx.fill();
+
+                // Dağ sırtı hafif ay ışığı vurgusu
+                ctx.strokeStyle = '#1d3685';
+                ctx.lineWidth = Math.max(1, h * 0.015);
+                ctx.beginPath();
+                ctx.moveTo(w * 0.40, h * 0.84);
+                ctx.lineTo(w * 0.44, h * 0.805);
+                ctx.lineTo(w * 0.52, h * 0.82);
+                ctx.lineTo(w * 0.65, h * 0.835);
+                ctx.lineTo(w * 0.85, h * 0.835);
+                ctx.lineTo(w * 1.0, h * 0.83);
+                ctx.stroke();
+
+                // Testere dişli siyah çam ormanı silueti
+                ctx.fillStyle = '#030612';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.38, h * 0.94);
+                const pineCount = 46;
+                for (let i = 0; i <= pineCount; i++) {
+                    const px = w * (0.38 + (i / pineCount) * 0.64);
+                    const ridgeY = h * (0.865 + Math.sin(i * 0.45) * 0.012);
+                    const peakH = h * (0.028 + ((i * 17) % 7) * 0.004);
+                    ctx.lineTo(px, ridgeY - peakH);
+                    ctx.lineTo(px + (w * 0.64) / (pineCount * 2), ridgeY);
+                }
+                ctx.lineTo(w * 1.02, h * 0.98);
+                ctx.closePath();
+                ctx.fill();
+
+                // ---------------------------------------------------------------------
+                // C. ÖN PLAN ÇİMENLİK YAMAÇ (Zümrüt Yeşili & Gölgeli Toprak)
+                // ---------------------------------------------------------------------
+                const hillGrad = ctx.createLinearGradient(0, h * 0.82, w * 0.95, h);
+                hillGrad.addColorStop(0.0, '#12301a');
+                hillGrad.addColorStop(0.35, '#1e5726');
+                hillGrad.addColorStop(0.65, '#133d1b');
+                hillGrad.addColorStop(1.0, '#07140b');
+
+                ctx.fillStyle = hillGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, h * 0.86);
+                ctx.quadraticCurveTo(w * 0.25, h * 0.82, w * 0.55, h * 0.91 + grassSway * h);
+                ctx.quadraticCurveTo(w * 0.80, h * 0.96, w * 1.02, h * 0.99);
+                ctx.lineTo(w * 1.02, h * 1.02);
+                ctx.lineTo(0, h * 1.02);
+                ctx.closePath();
+                ctx.fill();
+
+                // Çimenlik üzerindeki yosun yeşili ışık lekeleri
+                ctx.fillStyle = '#2d6b2e';
+                ctx.beginPath();
+                ctx.ellipse(w * 0.14, h * 0.93, w * 0.12, h * 0.04, -0.05, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#245e27';
+                ctx.beginPath();
+                ctx.ellipse(w * 0.52, h * 0.92, w * 0.14, h * 0.03, 0.18, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ağaç ve savaşçı altındaki derin zemin gölgesi
+                ctx.fillStyle = '#060a0c';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.16, h * 0.90);
+                ctx.quadraticCurveTo(w * 0.42, h * 0.88, w * 0.66, h * 1.0);
+                ctx.lineTo(w * 0.28, h * 1.0);
+                ctx.closePath();
+                ctx.fill();
+
+                // ---------------------------------------------------------------------
+                // D. DEVASA KADİM AĞAÇ (Sol Gövde, Kökler ve Üst Yaprak Kubbesi)
+                // ---------------------------------------------------------------------
+                // 1. Ana Gövde ve Kökler (Koyu Gölge Temel)
+                ctx.fillStyle = '#070912';
+                ctx.beginPath();
+                ctx.moveTo(0, h * 0.89);
+                ctx.quadraticCurveTo(w * 0.06, h * 0.82, w * 0.08, h * 0.55);
+                ctx.quadraticCurveTo(w * 0.09, h * 0.26, w * 0.06, h * 0.08);
+                ctx.lineTo(w * 0.28, h * 0.05);
+                ctx.quadraticCurveTo(w * 0.22, h * 0.20, w * 0.225, h * 0.48);
+                ctx.quadraticCurveTo(w * 0.225, h * 0.72, w * 0.29, h * 0.86);
+                ctx.quadraticCurveTo(w * 0.23, h * 0.91, w * 0.18, h * 0.91);
+                ctx.quadraticCurveTo(w * 0.13, h * 0.87, w * 0.08, h * 0.91);
+                ctx.lineTo(0, h * 0.92);
+                ctx.closePath();
+                ctx.fill();
+
+                // 2. Gövde Sol Kenarında Ay Işığı Kabuk Vurguları
+                const barkGrad = ctx.createLinearGradient(w * 0.03, h * 0.5, w * 0.19, h * 0.5);
+                barkGrad.addColorStop(0.0, '#b5ae88');
+                barkGrad.addColorStop(0.4, '#6e6f58');
+                barkGrad.addColorStop(0.85, '#1d2229');
+                barkGrad.addColorStop(1.0, '#070912');
+
+                ctx.fillStyle = barkGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, h * 0.86);
+                ctx.quadraticCurveTo(w * 0.07, h * 0.79, w * 0.09, h * 0.50);
+                ctx.quadraticCurveTo(w * 0.10, h * 0.28, w * 0.08, h * 0.14);
+                ctx.lineTo(w * 0.15, h * 0.20);
+                ctx.quadraticCurveTo(w * 0.14, h * 0.55, w * 0.18, h * 0.87);
+                ctx.quadraticCurveTo(w * 0.11, h * 0.84, w * 0.04, h * 0.89);
+                ctx.closePath();
+                ctx.fill();
+
+                // Kabuk dikey dokuları (çatlak gölgeler)
+                ctx.strokeStyle = '#090c14';
+                ctx.lineWidth = Math.max(1, w * 0.008);
+                for (let b = 0; b < 4; b++) {
+                    const bx = w * (0.095 + b * 0.022);
+                    ctx.beginPath();
+                    ctx.moveTo(bx, h * 0.22);
+                    ctx.quadraticCurveTo(bx - w * 0.01, h * 0.55, bx - w * 0.02, h * 0.86);
+                    ctx.stroke();
+                }
+
+                // 3. Üstten Sarkan Yoğun Yaprak Kubbesi (Sol üstten sağ ortaya kadar)
+                ctx.fillStyle = '#050712';
+                const canopyBlobs = [
+                    [0.06, 0.08, 0.15, 0.14],
+                    [0.20, 0.06, 0.18, 0.14],
+                    [0.36, 0.07, 0.17, 0.13],
+                    [0.52, 0.06, 0.16, 0.13],
+                    [0.64, 0.09, 0.12, 0.11],
+                    [0.72, 0.13, 0.07, 0.08],
+                    [0.29, 0.18, 0.08, 0.08],
+                    [0.45, 0.18, 0.09, 0.08],
+                    [0.57, 0.19, 0.08, 0.09],
+                    [0.03, 0.20, 0.07, 0.08]
+                ];
+                for (let i = 0; i < canopyBlobs.length; i++) {
+                    const [cx, cy, rx, ry] = canopyBlobs[i];
+                    const localSway = sway * (i % 2 === 0 ? 1 : -0.7) * w;
+                    ctx.beginPath();
+                    ctx.ellipse(cx * w + localSway, cy * h, rx * w, ry * h, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // ---------------------------------------------------------------------
+                // E. SAVAŞÇI VE DEVASA KILIÇ (x: 28%-42%, y: 43%-88%)
+                // ---------------------------------------------------------------------
+                // 1. Oturduğu Kaya
+                ctx.fillStyle = '#4d5966';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.26, h * 0.78);
+                ctx.lineTo(w * 0.34, h * 0.77);
+                ctx.lineTo(w * 0.39, h * 0.81);
+                ctx.lineTo(w * 0.38, h * 0.87);
+                ctx.lineTo(w * 0.27, h * 0.86);
+                ctx.closePath();
+                ctx.fill();
+
+                // Kaya gölge yüzeyi
+                ctx.fillStyle = '#1b232c';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.26, h * 0.79);
+                ctx.lineTo(w * 0.33, h * 0.80);
+                ctx.lineTo(w * 0.38, h * 0.87);
+                ctx.lineTo(w * 0.27, h * 0.86);
+                ctx.closePath();
+                ctx.fill();
+
+                // 2. Devasa Çapraz Kılıç (Sol omuzun arkasından sol yukarıya uzanan)
+                ctx.save();
+                ctx.translate(w * 0.345, h * 0.62);
+                ctx.rotate(-0.42);
+
+                // Kılıç namlusu (geniş metalik bıçak)
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-w * 0.011, -h * 0.09, w * 0.022, h * 0.33);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(-w * 0.002, -h * 0.09, w * 0.005, h * 0.33);
+
+                // Geniş balçak (crossguard)
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(-w * 0.022, -h * 0.115, w * 0.044, h * 0.026);
+
+                // Uzun sargılı kabza (hilt)
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-w * 0.006, -h * 0.225, w * 0.012, h * 0.11);
+
+                // Kabza topuzu (pommel)
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(0, -h * 0.235, w * 0.009, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // 3. Çizme ve Alt Bacak
+                ctx.fillStyle = '#291c14';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.375, h * 0.76);
+                ctx.lineTo(w * 0.41, h * 0.76);
+                ctx.lineTo(w * 0.405, h * 0.86);
+                ctx.lineTo(w * 0.38, h * 0.86);
+                ctx.closePath();
+                ctx.fill();
+
+                // 4. Bol Gri-Mavi Pantolon
+                ctx.fillStyle = '#7c879b';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.295, h * 0.71);
+                ctx.lineTo(w * 0.385, h * 0.695);
+                ctx.quadraticCurveTo(w * 0.42, h * 0.705, w * 0.415, h * 0.775);
+                ctx.lineTo(w * 0.365, h * 0.785);
+                ctx.lineTo(w * 0.295, h * 0.765);
+                ctx.closePath();
+                ctx.fill();
+
+                // Pantolon kıvrım gölgesi
+                ctx.fillStyle = '#495263';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.30, h * 0.745);
+                ctx.lineTo(w * 0.40, h * 0.75);
+                ctx.lineTo(w * 0.38, h * 0.78);
+                ctx.lineTo(w * 0.295, h * 0.765);
+                ctx.closePath();
+                ctx.fill();
+
+                // 5. Çıplak Kaslı Alt Sırt (Ten Rengi)
+                ctx.fillStyle = '#b37a58';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.30, h * 0.645);
+                ctx.lineTo(w * 0.355, h * 0.645);
+                ctx.lineTo(w * 0.35, h * 0.715);
+                ctx.lineTo(w * 0.298, h * 0.715);
+                ctx.closePath();
+                ctx.fill();
+
+                // Bel kası gölgesi
+                ctx.fillStyle = '#875538';
+                ctx.fillRect(w * 0.325, h * 0.65, w * 0.012, h * 0.06);
+
+                // 6. Sargılı Üst Gövde ve Omuzlar
+                ctx.fillStyle = '#cfa987';
+                ctx.beginPath();
+                ctx.moveTo(w * 0.298, h * 0.59);
+                ctx.quadraticCurveTo(w * 0.335, h * 0.54, w * 0.375, h * 0.575);
+                ctx.lineTo(w * 0.39, h * 0.665);
+                ctx.lineTo(w * 0.362, h * 0.675);
+                ctx.lineTo(w * 0.355, h * 0.648);
+                ctx.lineTo(w * 0.298, h * 0.65);
+                ctx.closePath();
+                ctx.fill();
+
+                // Sargı bezi yatay şerit çizgileri
+                ctx.strokeStyle = '#75533b';
+                ctx.lineWidth = Math.max(1, h * 0.012);
+                for (let yOff = 0.575; yOff <= 0.65; yOff += 0.022) {
+                    ctx.beginPath();
+                    ctx.moveTo(w * 0.30, h * yOff);
+                    ctx.lineTo(w * 0.382, h * (yOff + 0.008));
+                    ctx.stroke();
+                }
+
+                // Sağ kol ve el (dizine dayalı)
+                ctx.fillStyle = '#a36b49';
+                ctx.fillRect(w * 0.365, h * 0.67, w * 0.024, h * 0.032);
+
+                // 7. Baş, Kısa Koyu Saç ve Kafa Bandı
+                // Boyun ve yüz profili
+                ctx.fillStyle = '#a86e4c';
+                ctx.beginPath();
+                ctx.ellipse(w * 0.35, h * 0.535, w * 0.017, h * 0.032, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Kısa koyu saç
+                ctx.fillStyle = '#0d0c14';
+                ctx.beginPath();
+                ctx.ellipse(w * 0.35, h * 0.515, w * 0.018, h * 0.024, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Açık renkli bez kafa bandı
+                ctx.fillStyle = '#d6c4ae';
+                ctx.fillRect(w * 0.332, h * 0.515, w * 0.034, h * 0.014);
+            }
+
+            // =========================================================================
+            // 3. ASCII DÖNÜŞÜMÜ VE TUVALE KESKİN ÇİZİM
+            // =========================================================================
+            function getAsciiCharAndColor(r, g, b, col, row, t) {
+                const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                const rampIdx = Math.min(
+                    ASCII_RAMP.length - 1,
+                    Math.max(0, Math.floor(lum * (ASCII_RAMP.length - 1)))
+                );
+                let ch = ASCII_RAMP[rampIdx];
+
+                // Renk moduna göre çıkış rengi
+                let color;
+                if (state.colorMode === 'terminal') {
+                    const green = Math.min(255, Math.floor(35 + lum * 220));
+                    const red = Math.floor(lum * 40);
+                    const blue = Math.floor(lum * 75);
+                    color = `rgb(${red},${green},${blue})`;
+                } else if (state.colorMode === 'mono') {
+                    const v = Math.min(255, Math.floor(28 + lum * 227));
+                    color = `rgb(${v},${v},${v})`;
+                } else {
+                    // Orijinal Gece: Koyu karakterlerin siyah arka planda okunması için hafif parlaklık desteği
+                    const boost = lum < 0.12 ? 1.35 : 1.08;
+                    const rr = Math.min(255, Math.floor(r * boost + 6));
+                    const gg = Math.min(255, Math.floor(g * boost + 8));
+                    const bb = Math.min(255, Math.floor(b * boost + 12));
+                    color = `rgb(${rr},${gg},${bb})`;
+                }
+
+                return { ch, color, lum };
+            }
+
+            function renderAsciiFrame(t) {
+                renderSceneToOffscreen(t);
+
+                const cols = state.cols;
+                const rows = state.rows;
+                const imgData = offCtx.getImageData(0, 0, cols, rows).data;
+
+                // Görüntü tuvalini konteyner boyutuna ve cihaz piksel oranına göre ayarla
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const rect = stageEl.getBoundingClientRect();
+                const targetW = Math.max(1, Math.floor(rect.width * dpr));
+                const targetH = Math.max(1, Math.floor(rect.height * dpr));
+
+                if (displayCanvas.width !== targetW || displayCanvas.height !== targetH) {
+                    displayCanvas.width = targetW;
+                    displayCanvas.height = targetH;
+                }
+
+                const ctx = displayCtx;
+                ctx.fillStyle = '#02040a';
+                ctx.fillRect(0, 0, targetW, targetH);
+
+                const cellW = targetW / cols;
+                const cellH = targetH / rows;
+                const fontSize = Math.max(6, Math.floor(Math.min(cellW * 1.65, cellH * 1.05)));
+
+                ctx.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // Yıldızları hızlı erişim için hücre haritasına yerleştir
+                const starMap = new Map();
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    const sc = Math.floor(s.x * cols);
+                    const sr = Math.floor(s.y * rows);
+                    if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
+                        starMap.set(sr * cols + sc, s);
+                    }
+                }
+
+                // Kayan yıldız güncellemesi
+                let shootCells = null;
+                if (state.animated) {
+                    if (!shootingStar && t >= nextShootingStarTime) {
+                        shootingStar = {
+                            startX: 0.45 + Math.random() * 0.45,
+                            startY: 0.08 + Math.random() * 0.25,
+                            vx: -0.35 - Math.random() * 0.15,
+                            vy: 0.18 + Math.random() * 0.1,
+                            born: t,
+                            duration: 0.65
+                        };
+                    }
+                    if (shootingStar) {
+                        const age = t - shootingStar.born;
+                        if (age > shootingStar.duration) {
+                            shootingStar = null;
+                            nextShootingStarTime = t + 5 + Math.random() * 7;
+                        } else {
+                            shootCells = new Map();
+                            for (let k = 0; k < 5; k++) {
+                                const dt = Math.max(0, age - k * 0.03);
+                                const sx = Math.floor((shootingStar.startX + shootingStar.vx * dt) * cols);
+                                const sy = Math.floor((shootingStar.startY + shootingStar.vy * dt) * rows);
+                                if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+                                    shootCells.set(sy * cols + sx, k === 0 ? '*' : (k < 3 ? '/' : '.'));
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Tüm ASCII ızgarasını çiz
+                for (let row = 0; row < rows; row++) {
+                    const py = (row + 0.5) * cellH;
+                    for (let col = 0; col < cols; col++) {
+                        const idx = row * cols + col;
+                        const pIdx = idx * 4;
+                        const r = imgData[pIdx];
+                        const g = imgData[pIdx + 1];
+                        const b = imgData[pIdx + 2];
+
+                        // Gökyüzü pikseli mi kontrolü (mavi baskın ve koyu ağaç/yaprak değilse)
+                        const isSkyPixel = (b > r * 1.45 && b > g * 1.25 && b > 32);
+
+                        // Kayan yıldız varsa çiz
+                        if (shootCells && isSkyPixel && shootCells.has(idx)) {
+                            ctx.fillStyle = state.colorMode === 'terminal' ? '#86efac' : '#ffffff';
+                            ctx.fillText(shootCells.get(idx), (col + 0.5) * cellW, py);
+                            continue;
+                        }
+
+                        // Parıldayan yıldız varsa çiz
+                        if (isSkyPixel && starMap.has(idx)) {
+                            const s = starMap.get(idx);
+                            const twinkle = state.animated
+                                ? 0.45 + 0.55 * Math.sin(t * s.speed + s.phase)
+                                : s.baseAlpha;
+                            if (twinkle > 0.32) {
+                                if (state.colorMode === 'terminal') {
+                                    ctx.fillStyle = `rgba(134, 239, 172, ${twinkle.toFixed(2)})`;
+                                } else if (state.colorMode === 'mono') {
+                                    ctx.fillStyle = `rgba(255, 255, 255, ${twinkle.toFixed(2)})`;
+                                } else {
+                                    ctx.fillStyle = s.tint;
+                                }
+                                ctx.globalAlpha = twinkle;
+                                ctx.fillText(s.char, (col + 0.5) * cellW, py);
+                                ctx.globalAlpha = 1;
+                                continue;
+                            }
+                        }
+
+                        const { ch, color } = getAsciiCharAndColor(r, g, b, col, row, t);
+                        if (ch !== ' ') {
+                            ctx.fillStyle = color;
+                            ctx.fillText(ch, (col + 0.5) * cellW, py);
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
+            // 4. DÜZ METİN ASCII ÜRETİMİ VE PANOYA KOPYALAMA
+            // =========================================================================
+            function generatePlainAsciiText() {
+                renderSceneToOffscreen(state.time);
+                const cols = state.cols;
+                const rows = state.rows;
+                const imgData = offCtx.getImageData(0, 0, cols, rows).data;
+
+                const starMap = new Map();
+                for (let i = 0; i < stars.length; i++) {
+                    const s = stars[i];
+                    const sc = Math.floor(s.x * cols);
+                    const sr = Math.floor(s.y * rows);
+                    if (sc >= 0 && sc < cols && sr >= 0 && sr < rows) {
+                        starMap.set(sr * cols + sc, s.char);
+                    }
+                }
+
+                let lines = [];
+                for (let row = 0; row < rows; row++) {
+                    let line = '';
+                    for (let col = 0; col < cols; col++) {
+                        const idx = row * cols + col;
+                        const pIdx = idx * 4;
+                        const r = imgData[pIdx];
+                        const g = imgData[pIdx + 1];
+                        const b = imgData[pIdx + 2];
+                        const isSkyPixel = (b > r * 1.45 && b > g * 1.25 && b > 32);
+
+                        if (isSkyPixel && starMap.has(idx)) {
+                            line += starMap.get(idx);
+                        } else {
+                            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                            const rampIdx = Math.min(
+                                ASCII_RAMP.length - 1,
+                                Math.max(0, Math.floor(lum * (ASCII_RAMP.length - 1)))
+                            );
+                            line += ASCII_RAMP[rampIdx];
+                        }
+                    }
+                    lines.push(line);
+                }
+                return lines.join('\n');
+            }
+
+            let toastTimer = null;
+            function showToast(message) {
+                const toast = document.getElementById('toast');
+                const toastText = document.getElementById('toast-text');
+                toastText.textContent = message;
+                toast.classList.remove('opacity-0', '-translate-y-3');
+                toast.classList.add('opacity-100', 'translate-y-0');
+
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('opacity-100', 'translate-y-0');
+                    toast.classList.add('opacity-0', '-translate-y-3');
+                }, 2400);
+            }
+
+            function copyAsciiToClipboard() {
+                try {
+                    const asciiText = generatePlainAsciiText();
+                    const textarea = document.createElement('textarea');
+                    textarea.value = asciiText;
+                    textarea.setAttribute('readonly', '');
+                    textarea.style.position = 'fixed';
+                    textarea.style.left = '-9999px';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    showToast('ASCII metni panoya kopyalandı!');
+                } catch (err) {
+                    showToast('Kopyalama sırasında bir hata oluştu.');
+                }
+            }
+
+            // =========================================================================
+            // 5. ANİMASYON DÖNGÜSÜ VE KULLANICI ETKİLEŞİMLERİ
+            // =========================================================================
+            function animate(timestamp) {
+                if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+                const dt = (timestamp - state.lastFrameTime) / 1000;
+                state.lastFrameTime = timestamp;
+
+                if (state.animated) {
+                    state.time += Math.min(dt, 0.05);
+                    renderAsciiFrame(state.time);
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            function setupControls() {
+                const panel = document.getElementById('control-panel');
+                const togglePanelBtn = document.getElementById('toggle-panel-btn');
+                const closePanelBtn = document.getElementById('close-panel-btn');
+                const toggleAnimBtn = document.getElementById('toggle-anim-btn');
+                const copyBtn = document.getElementById('copy-ascii-btn');
+                const fullscreenBtn = document.getElementById('fullscreen-btn');
+                const modeBtns = document.querySelectorAll('.mode-btn');
+                const densityBtns = document.querySelectorAll('.density-btn');
+
+                function setPanelOpen(open) {
+                    state.panelOpen = open;
+                    panel.classList.toggle('hidden', !open);
+                }
+
+                togglePanelBtn.addEventListener('click', () => setPanelOpen(!state.panelOpen));
+                closePanelBtn.addEventListener('click', () => setPanelOpen(false));
+
+                // Animasyon aç/kapat
+                toggleAnimBtn.addEventListener('click', () => {
+                    state.animated = !state.animated;
+                    toggleAnimBtn.textContent = state.animated ? 'Açık' : 'Kapalı';
+                    toggleAnimBtn.className = state.animated
+                        ? 'px-3 py-1.5 rounded-lg bg-blue-600/30 border border-blue-500/40 text-blue-200 font-medium hover:bg-blue-600/40 transition'
+                        : 'px-3 py-1.5 rounded-lg bg-slate-800/70 border border-slate-600/40 text-slate-400 font-medium hover:text-slate-200 transition';
+                    if (!state.animated) {
+                        renderAsciiFrame(state.time);
+                    }
+                });
+
+                // Renk modu seçimi
+                modeBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.colorMode = btn.dataset.mode;
+                        modeBtns.forEach(b => {
+                            const active = b.dataset.mode === state.colorMode;
+                            b.className = active
+                                ? 'mode-btn px-2 py-2 rounded-lg font-medium border transition bg-blue-600/30 border-blue-400/50 text-white'
+                                : 'mode-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200';
+                        });
+                        renderAsciiFrame(state.time);
+                    });
+                });
+
+                // Yoğunluk seçimi
+                densityBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        state.density = btn.dataset.density;
+                        const preset = DENSITY_PRESETS[state.density];
+                        state.cols = preset.cols;
+                        state.rows = preset.rows;
+                        densityBtns.forEach(b => {
+                            const active = b.dataset.density === state.density;
+                            b.className = active
+                                ? 'density-btn px-2 py-2 rounded-lg font-medium border transition bg-blue-600/30 border-blue-400/50 text-white'
+                                : 'density-btn px-2 py-2 rounded-lg font-medium border transition bg-slate-800/50 border-slate-700/50 text-slate-400 hover:text-slate-200';
+                        });
+                        renderAsciiFrame(state.time);
+                    });
+                });
+
+                // ASCII kopyala
+                copyBtn.addEventListener('click', copyAsciiToClipboard);
+
+                // Tam ekran
+                fullscreenBtn.addEventListener('click', () => {
+                    try {
+                        if (!document.fullscreenElement) {
+                            document.documentElement.requestFullscreen();
+                        } else {
+                            document.exitFullscreen();
+                        }
+                    } catch (err) {
+                        showToast('Tam ekran modu desteklenmiyor.');
+                    }
+                });
+
+                // Pencere yeniden boyutlandırma
+                window.addEventListener('resize', () => {
+                    renderAsciiFrame(state.time);
+                });
+            }
+
+            // =========================================================================
+            // 6. BAŞLATMA
+            // =========================================================================
+            window.onload = function () {
+                initStars();
+                setupControls();
+                renderAsciiFrame(0);
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
